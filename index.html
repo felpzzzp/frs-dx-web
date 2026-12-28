@@ -1,35 +1,29 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-PT">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FRS-DX Web</title>
+  <title>Chat</title>
   <style>
     body {
       font-family: system-ui, -apple-system, sans-serif;
-      margin: 0;
-      padding: 16px;
+      max-width: 600px;
+      margin: 24px auto;
+      padding: 0 16px;
       background: #0f172a;
       color: #f8fafc;
-    }
-    .app {
-      max-width: 720px;
-      margin: 0 auto;
     }
     #messages {
       border: 1px solid #334155;
       border-radius: 8px;
       padding: 12px;
-      min-height: 220px;
-      margin: 12px 0;
+      height: 340px;
+      overflow-y: auto;
       background: #1e293b;
+      margin-bottom: 12px;
     }
     .msg {
-      padding: 8px 0;
-      border-bottom: 1px solid #334155;
-    }
-    .msg:last-child {
-      border-bottom: none;
+      margin-bottom: 10px;
     }
     form {
       display: flex;
@@ -37,11 +31,11 @@
     }
     input {
       flex: 1;
-      padding: 10px 12px;
+      padding: 10px;
       border-radius: 6px;
       border: 1px solid #475569;
       background: #0f172a;
-      color: #f8fafc;
+      color: #fff;
     }
     button {
       padding: 10px 16px;
@@ -55,106 +49,66 @@
   </style>
 </head>
 <body>
-  <div class="app">
-    <h1 id="channel-title">Canal: geral</h1>
-    <div id="messages"></div>
-    <form id="message-form">
-      <input id="message-input" type="text" placeholder="Digite uma mensagem..." autocomplete="off" />
-      <button type="submit">Enviar</button>
-    </form>
-  </div>
+  <input id="name" placeholder="O teu nome" style="width: 100%; box-sizing: border-box; margin-bottom: 10px;" />
+  <div id="messages"></div>
+  <form id="form">
+    <input id="text" placeholder="Escreve uma mensagem..." autocomplete="off" required />
+    <button type="submit">Enviar</button>
+  </form>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, push, onChildAdded } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
     const firebaseConfig = {
       apiKey: "SUA_API_KEY",
       authDomain: "SEU_PROJETO.firebaseapp.com",
+      databaseURL: "https://SEU_PROJETO-default-rtdb.firebaseio.com",
       projectId: "SEU_PROJETO",
       storageBucket: "SEU_PROJETO.appspot.com",
       messagingSenderId: "SEU_SENDER_ID",
       appId: "SEU_APP_ID"
     };
 
-    const STORAGE_KEY = "frs_dx_msgs";
-
-    function loadSavedState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return { geral: [] };
-        const parsed = JSON.parse(raw);
-        return parsed && typeof parsed === "object" ? parsed : { geral: [] };
-      } catch (e) {
-        return { geral: [] };
-      }
-    }
-
-    const state = {
-      currentChannel: "geral",
-      data: loadSavedState()
-    };
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const messagesRef = ref(db, "chat");
 
     const messagesEl = document.getElementById("messages");
-    const titleEl = document.getElementById("channel-title");
-    const inputEl = document.getElementById("message-input");
-    const formEl = document.getElementById("message-form");
+    const nameEl = document.getElementById("name");
+    const textEl = document.getElementById("text");
+    const formEl = document.getElementById("form");
+
+    nameEl.value = localStorage.getItem("chat_name") || "";
+    nameEl.addEventListener("input", () => localStorage.setItem("chat_name", nameEl.value));
 
     function escapeHtml(str) {
       return String(str).replace(/[&<>"']/g, (c) => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[c]));
     }
 
-    function render() {
-      if (!state.data[state.currentChannel]) {
-        state.data[state.currentChannel] = [];
-      }
-      if (titleEl) {
-        titleEl.textContent = "Canal: " + state.currentChannel;
-      }
-      if (!messagesEl) return;
+    onChildAdded(messagesRef, (snap) => {
+      const m = snap.val();
+      if (!m) return;
+      const div = document.createElement("div");
+      div.className = "msg";
+      div.innerHTML = `<strong>${escapeHtml(m.author || "Anónimo")}:</strong> ${escapeHtml(m.text || "")}`;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    });
 
-      const list = state.data[state.currentChannel];
-      if (!list.length) {
-        messagesEl.innerHTML = "<p>Nenhuma mensagem ainda. Site online no GitHub Pages.</p>";
-        return;
-      }
-
-      messagesEl.innerHTML = list.map((item) => (
-        '<div class="msg"><strong>' + escapeHtml(item.author || "Você") + '</strong> ' +
-        '<small>(' + escapeHtml(item.time || "") + ')</small>' +
-        '<div>' + escapeHtml(item.text || "") + '</div></div>'
-      )).join("");
-    }
-
-    if (formEl && inputEl) {
-      formEl.addEventListener("submit", (event) => {
-        event.preventDefault();
-        const text = inputEl.value.trim();
-        if (!text) return;
-
-        if (!state.data[state.currentChannel]) {
-          state.data[state.currentChannel] = [];
-        }
-
-        state.data[state.currentChannel].push({
-          author: "Você",
-          text,
-          time: new Date().toLocaleTimeString()
-        });
-
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
-        } catch (e) {}
-
-        inputEl.value = "";
-        render();
+    formEl.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = textEl.value.trim();
+      if (!text) return;
+      await push(messagesRef, {
+        author: nameEl.value.trim() || "Anónimo",
+        text,
+        at: Date.now()
       });
-    }
-
-    render();
+      textEl.value = "";
+    });
   </script>
 </body>
 </html>
