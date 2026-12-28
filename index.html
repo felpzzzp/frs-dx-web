@@ -1,120 +1,160 @@
-<script>
-  const firebaseConfig = {
-    apiKey: "SUA_API_KEY",
-    authDomain: "SEU_PROJETO.firebaseapp.com",
-    projectId: "SEU_PROJETO",
-    storageBucket: "SEU_PROJETO.firebasestorage.app",
-    messagingSenderId: "SEU_SENDER_ID",
-    appId: "SEU_APP_ID"
-  };
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FRS-DX Web</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+    .app {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    #messages {
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 12px;
+      min-height: 220px;
+      margin: 12px 0;
+      background: #1e293b;
+    }
+    .msg {
+      padding: 8px 0;
+      border-bottom: 1px solid #334155;
+    }
+    .msg:last-child {
+      border-bottom: none;
+    }
+    form {
+      display: flex;
+      gap: 8px;
+    }
+    input {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+    button {
+      padding: 10px 16px;
+      border-radius: 6px;
+      border: none;
+      background: #2563eb;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1 id="channel-title">Canal: geral</h1>
+    <div id="messages"></div>
+    <form id="message-form">
+      <input id="message-input" type="text" placeholder="Digite uma mensagem..." autocomplete="off" />
+      <button type="submit">Enviar</button>
+    </form>
+  </div>
 
-  const state = {
-    currentChannel: "geral",
-    data: JSON.parse(localStorage.getItem("frs_dx_msgs") || "{}")
-  };
+  <script>
+    const firebaseConfig = {
+      apiKey: "SUA_API_KEY",
+      authDomain: "SEU_PROJETO.firebaseapp.com",
+      projectId: "SEU_PROJETO",
+      storageBucket: "SEU_PROJETO.appspot.com",
+      messagingSenderId: "SEU_SENDER_ID",
+      appId: "SEU_APP_ID"
+    };
 
-  const messagesEl = document.getElementById("messages");
-  const titleEl = document.getElementById("channelTitle");
-  const inputEl = document.getElementById("msgInput");
-  const formEl = document.getElementById("composer");
+    const STORAGE_KEY = "frs_dx_msgs";
 
-  function escapeHtml(str) {
-    return str.replace(/[&<>"']/g, c => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-    }[c]));
-  }
-
-  function render() {
-    titleEl.textContent = `# ${state.currentChannel}`;
-    inputEl.placeholder = `Enviar mensagem em #${state.currentChannel}...`;
-    const list = state.data[state.currentChannel] || [
-      {
-        author: "Sistema",
-        text: "FRS-DX online. Substitua firebaseConfig para ativar o Firestore.",
-        time: "agora"
+    function loadSavedState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { geral: [] };
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === "object" ? parsed : { geral: [] };
+      } catch (e) {
+        return { geral: [] };
       }
-    ];
-    messagesEl.innerHTML = list
-      .map(m => `<div class="msg"><small>${m.author} • ${m.time}</small>${escapeHtml(m.text)}</div>`)
-      .join("");
-    messagesEl.scrollTop = messagesEl.scrollHeight;
-  }
+    }
 
-  document.querySelectorAll(".channel-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".channel-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      state.currentChannel = btn.dataset.channel;
-      render();
-    });
-  });
+    const state = {
+      currentChannel: "geral",
+      data: loadSavedState()
+    };
 
-  formEl.addEventListener("submit", e => {
-    e.preventDefault();
-    const text = inputEl.value.trim();
-    if (!text) return;
-    state.data[state.currentChannel] = state.data[state.currentChannel] || [];
-    state.data[state.currentChannel].push({
-      author: "Você",
-      text,
-      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-    });
-    localStorage.setItem("frs_dx_msgs", JSON.stringify(state.data));
-    inputEl.value = "";
+    const messagesEl = document.getElementById("messages");
+    const titleEl = document.getElementById("channel-title");
+    const inputEl = document.getElementById("message-input");
+    const formEl = document.getElementById("message-form");
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[c]));
+    }
+
+    function render() {
+      if (!state.data[state.currentChannel]) {
+        state.data[state.currentChannel] = [];
+      }
+      if (titleEl) {
+        titleEl.textContent = "Canal: " + state.currentChannel;
+      }
+      if (!messagesEl) return;
+
+      const list = state.data[state.currentChannel];
+      if (!list.length) {
+        messagesEl.innerHTML = "<p>Nenhuma mensagem ainda. Site online no GitHub Pages.</p>";
+        return;
+      }
+
+      messagesEl.innerHTML = list.map((item) => (
+        '<div class="msg"><strong>' + escapeHtml(item.author || "Você") + '</strong> ' +
+        '<small>(' + escapeHtml(item.time || "") + ')</small>' +
+        '<div>' + escapeHtml(item.text || "") + '</div></div>'
+      )).join("");
+    }
+
+    if (formEl && inputEl) {
+      formEl.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const text = inputEl.value.trim();
+        if (!text) return;
+
+        if (!state.data[state.currentChannel]) {
+          state.data[state.currentChannel] = [];
+        }
+
+        state.data[state.currentChannel].push({
+          author: "Você",
+          text,
+          time: new Date().toLocaleTimeString()
+        });
+
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+        } catch (e) {}
+
+        inputEl.value = "";
+        render();
+      });
+    }
+
     render();
-  });
-<script>
-(function () {
-  const repoBase = location.pathname.startsWith("/frs-dx-web/")
-    ? "/frs-dx-web/"
-    : "./";
-
-  function showFallback(msg) {
-    if (document.body && document.body.innerText.trim().length > 0) return;
-    const box = document.createElement("div");
-    box.id = "pages-diag";
-    box.style.cssText =
-      "font-family:system-ui,sans-serif;padding:20px;margin:16px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#111;";
-    box.innerHTML =
-      "<strong>GitHub Pages: diagnóstico</strong><p style='margin:8px 0 0'>" +
-      msg +
-      "</p>";
-    (document.body || document.documentElement).appendChild(box);
-  }
-
-  // Ajusta links/scripts com barra inicial (exceto /frs-dx-web/ e //)
-  document.querySelectorAll("script[src], link[href]").forEach((el) => {
-    const attr = el.tagName === "SCRIPT" ? "src" : "href";
-    const val = el.getAttribute(attr);
-    if (!val) return;
-    if (
-      val.startsWith("/") &&
-      !val.startsWith("//") &&
-      !val.startsWith("/frs-dx-web/")
-    ) {
-      el.setAttribute(attr, repoBase + val.slice(1));
-    }
-  });
-
-  window.addEventListener("error", (e) => {
-    const alvo = e.filename || (e.target && (e.target.src || e.target.href)) || "script";
-    showFallback("Erro ao carregar/executar: " + alvo + (e.message ? " — " + e.message : ""));
-  }, true);
-
-  window.addEventListener("unhandledrejection", (e) => {
-    showFallback("Promessa falhou: " + (e.reason && e.reason.message ? e.reason.message : e.reason));
-  });
-
-  setTimeout(() => {
-    const root = document.getElementById("root") || document.getElementById("app");
-    const emptyRoot = root && root.children.length === 0 && !root.textContent.trim();
-    if (!document.body || !document.body.innerText.trim() || emptyRoot) {
-      showFallback(
-        "A página ainda está vazia após o carregamento. Confira se o <script> principal existe na raiz e se não há import quebrado."
-      );
-    }
-  }, 2500);
-})();
-</script>
-  render();
-</script>
+  </script>
+</body>
+</html>
