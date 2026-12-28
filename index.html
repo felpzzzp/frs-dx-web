@@ -63,6 +63,58 @@
     inputEl.value = "";
     render();
   });
+<script>
+(function () {
+  const repoBase = location.pathname.startsWith("/frs-dx-web/")
+    ? "/frs-dx-web/"
+    : "./";
 
+  function showFallback(msg) {
+    if (document.body && document.body.innerText.trim().length > 0) return;
+    const box = document.createElement("div");
+    box.id = "pages-diag";
+    box.style.cssText =
+      "font-family:system-ui,sans-serif;padding:20px;margin:16px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#111;";
+    box.innerHTML =
+      "<strong>GitHub Pages: diagnóstico</strong><p style='margin:8px 0 0'>" +
+      msg +
+      "</p>";
+    (document.body || document.documentElement).appendChild(box);
+  }
+
+  // Ajusta links/scripts com barra inicial (exceto /frs-dx-web/ e //)
+  document.querySelectorAll("script[src], link[href]").forEach((el) => {
+    const attr = el.tagName === "SCRIPT" ? "src" : "href";
+    const val = el.getAttribute(attr);
+    if (!val) return;
+    if (
+      val.startsWith("/") &&
+      !val.startsWith("//") &&
+      !val.startsWith("/frs-dx-web/")
+    ) {
+      el.setAttribute(attr, repoBase + val.slice(1));
+    }
+  });
+
+  window.addEventListener("error", (e) => {
+    const alvo = e.filename || (e.target && (e.target.src || e.target.href)) || "script";
+    showFallback("Erro ao carregar/executar: " + alvo + (e.message ? " — " + e.message : ""));
+  }, true);
+
+  window.addEventListener("unhandledrejection", (e) => {
+    showFallback("Promessa falhou: " + (e.reason && e.reason.message ? e.reason.message : e.reason));
+  });
+
+  setTimeout(() => {
+    const root = document.getElementById("root") || document.getElementById("app");
+    const emptyRoot = root && root.children.length === 0 && !root.textContent.trim();
+    if (!document.body || !document.body.innerText.trim() || emptyRoot) {
+      showFallback(
+        "A página ainda está vazia após o carregamento. Confira se o <script> principal existe na raiz e se não há import quebrado."
+      );
+    }
+  }, 2500);
+})();
+</script>
   render();
 </script>
