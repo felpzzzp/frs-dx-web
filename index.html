@@ -1,0 +1,68 @@
+<script>
+  const firebaseConfig = {
+    apiKey: "SUA_API_KEY",
+    authDomain: "SEU_PROJETO.firebaseapp.com",
+    projectId: "SEU_PROJETO",
+    storageBucket: "SEU_PROJETO.firebasestorage.app",
+    messagingSenderId: "SEU_SENDER_ID",
+    appId: "SEU_APP_ID"
+  };
+
+  const state = {
+    currentChannel: "geral",
+    data: JSON.parse(localStorage.getItem("frs_dx_msgs") || "{}")
+  };
+
+  const messagesEl = document.getElementById("messages");
+  const titleEl = document.getElementById("channelTitle");
+  const inputEl = document.getElementById("msgInput");
+  const formEl = document.getElementById("composer");
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, c => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+  }
+
+  function render() {
+    titleEl.textContent = `# ${state.currentChannel}`;
+    inputEl.placeholder = `Enviar mensagem em #${state.currentChannel}...`;
+    const list = state.data[state.currentChannel] || [
+      {
+        author: "Sistema",
+        text: "FRS-DX online. Substitua firebaseConfig para ativar o Firestore.",
+        time: "agora"
+      }
+    ];
+    messagesEl.innerHTML = list
+      .map(m => `<div class="msg"><small>${m.author} • ${m.time}</small>${escapeHtml(m.text)}</div>`)
+      .join("");
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  document.querySelectorAll(".channel-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".channel-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.currentChannel = btn.dataset.channel;
+      render();
+    });
+  });
+
+  formEl.addEventListener("submit", e => {
+    e.preventDefault();
+    const text = inputEl.value.trim();
+    if (!text) return;
+    state.data[state.currentChannel] = state.data[state.currentChannel] || [];
+    state.data[state.currentChannel].push({
+      author: "Você",
+      text,
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    });
+    localStorage.setItem("frs_dx_msgs", JSON.stringify(state.data));
+    inputEl.value = "";
+    render();
+  });
+
+  render();
+</script>
